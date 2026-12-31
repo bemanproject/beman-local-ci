@@ -103,7 +103,7 @@ def test_parser_filter_tokens_only():
     """Test parsing with only filter tokens."""
     parser = create_parser()
 
-    args, filter_tokens = parser.parse_known_args(
+    _args, filter_tokens = parser.parse_known_args(
         ["--compiler", "gcc", "--compiler", "clang"]
     )
 
