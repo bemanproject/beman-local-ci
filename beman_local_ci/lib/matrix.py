@@ -8,6 +8,9 @@ from typing import Iterator
 
 import yaml
 
+# "libstdc++-<version>" selects one of the libstdc++ versions in the Clang images.
+LIBSTDCXX_VERSION_PREFIX = "libstdc++-"
+
 
 @dataclass(frozen=True)
 class CIJob:

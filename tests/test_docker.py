@@ -3,13 +3,15 @@
 
 import json
 import os
+import shlex
+import subprocess
 import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from beman_local_ci.lib.config import ResolvedConfig
+from beman_local_ci.lib.config import ResolvedConfig, resolve_config
 from beman_local_ci.lib.docker import (
     _image_has_arm64,
     _is_macos_arm64,
@@ -105,6 +107,67 @@ def test_build_docker_script_custom_test():
     script = build_docker_script(config, jobs=1)
 
     assert "-DBEMAN_UTF_VIEW_BUILD_PAPER=ON" in script
+
+
+def _configure_args(tmp_path: Path, test: str, stdlib: str):
+    """Run the script's configure step with a fake cmake, and return its result.
+
+    /opt/gcc is redirected to a directory that contains only version 13.
+    """
+    (tmp_path / "gcc/13/lib/gcc/x86_64-linux-gnu/13.5.0").mkdir(parents=True)
+    config = resolve_config(CIJob("clang", "17", "c++26", stdlib, test))
+    script = build_docker_script(config, jobs=1)
+    script = script.replace("/opt/gcc/", f"{shlex.quote(str(tmp_path / 'gcc'))}/")
+    script = script.partition('echo "::step::build"')[0]
+    fake_cmake = "cmake() { printf '%s\\n' \"$@\"; }\n"
+    return subprocess.run(
+        ["bash", "-c", fake_cmake + script], capture_output=True, text=True
+    )
+
+
+@pytest.mark.parametrize(
+    ("test", "expected"),
+    [
+        ("Release.Default", ["-DCMAKE_CXX_FLAGS={dir} "]),
+        ("Debug.Werror", ["-DCMAKE_CXX_FLAGS={dir} -Werror=all -Werror=extra"]),
+        ("Debug.-DCMAKE_CXX_FLAGS=-O1", ["-DCMAKE_CXX_FLAGS={dir} -O1"]),
+        (
+            "Release.TSan",
+            ["-DBEMAN_BUILDSYS_SANITIZER=TSan", "-DCMAKE_CXX_FLAGS={dir} "],
+        ),
+        (
+            "Debug.-DFOO=ON -DCMAKE_CXX_FLAGS='-O1 -g' -DBAR=ON",
+            ["-DFOO=ON", "-DCMAKE_CXX_FLAGS={dir} -O1 -g", "-DBAR=ON"],
+        ),
+    ],
+)
+def test_libstdcxx_version_flags(tmp_path, test, expected):
+    """Test that the flag is resolved and added to any existing CXX flags."""
+    result = _configure_args(tmp_path, test, "libstdc++-13")
+
+    install_dir = tmp_path / "gcc/13/lib/gcc/x86_64-linux-gnu/13.5.0"
+    flag = f"--gcc-install-dir={install_dir}"
+    assert result.returncode == 0
+    args = result.stdout.splitlines()
+    assert args[-len(expected) :] == [e.format(dir=flag) for e in expected]
+
+
+@pytest.mark.parametrize("stdlib", ["libstdc++-99", "libstdc++-", "libstdc++-$(id)"])
+def test_libstdcxx_version_not_in_image(tmp_path, stdlib):
+    """Test the error when the image doesn't have the version."""
+    result = _configure_args(tmp_path, "Release.Default", stdlib)
+
+    assert result.returncode == 1
+    assert f"{stdlib} is not available in /opt/gcc" in result.stderr
+    assert "-DCMAKE_CXX_STANDARD" not in result.stdout
+
+
+def test_no_libstdcxx_version_no_flag():
+    """Test that plain libstdc++ doesn't select a version."""
+    config = resolve_config(
+        CIJob("clang", "17", "c++26", "libstdc++", "Release.Default")
+    )
+    assert "gcc" not in build_docker_script(config, jobs=1)
 
 
 def test_build_docker_command():

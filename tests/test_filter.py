@@ -62,6 +62,27 @@ class TestFilterGroupMatches:
         assert fg.matches(CIJob("clang", "21", "c++26", "libc++", "Debug.Default"))
         assert not fg.matches(CIJob("gcc", "15", "c++26", "libstdc++", "Debug.Default"))
 
+    def test_stdlibs_libstdcxx_version(self):
+        plain = CIJob("clang", "18", "c++26", "libstdc++", "Release.Default")
+        v13 = CIJob("clang", "18", "c++26", "libstdc++-13", "Release.Default")
+        v14 = CIJob("clang", "18", "c++26", "libstdc++-14", "Release.Default")
+        libcxx = CIJob("clang", "18", "c++26", "libc++", "Release.Default")
+
+        any_version = FilterGroup(stdlibs=["libstdc++"])
+        assert [any_version.matches(j) for j in (plain, v13, v14, libcxx)] == [
+            True,
+            True,
+            True,
+            False,
+        ]
+        only_13 = FilterGroup(stdlibs=["libstdc++-13"])
+        assert [only_13.matches(j) for j in (plain, v13, v14, libcxx)] == [
+            False,
+            True,
+            False,
+            False,
+        ]
+
     def test_tests_only(self):
         fg = FilterGroup(tests=["Debug.Default"])
         assert fg.matches(CIJob("gcc", "15", "c++26", "libstdc++", "Debug.Default"))

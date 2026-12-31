@@ -4,6 +4,7 @@
 import json
 import os
 import platform
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -111,6 +112,35 @@ def docker_image(job: CIJob) -> str:
     return f"ghcr.io/bemanproject/infra-containers-{job.compiler}:{job.version}"
 
 
+def _select_libstdcxx(version: str, cmake_extra_args: str) -> tuple[str, str]:
+    """
+    Make Clang use a specific libstdc++ version from the image.
+
+    Replicates the reusable workflow. The directory name contains the
+    architecture and the full GCC version, so the container has to look it up.
+
+    Returns the script lines that do that, and the CMake arguments with the
+    flag added.
+    """
+    not_found = shlex.quote(
+        f"Error: libstdc++-{version} is not available in /opt/gcc in this image."
+    )
+    setup = f"""gcc_install_dir=$(echo /opt/gcc/{shlex.quote(version)}/lib/gcc/*/*)
+if [ ! -d "$gcc_install_dir" ]; then
+  echo {not_found} >&2
+  exit 1
+fi
+"""
+    # CMake only uses the last CMAKE_CXX_FLAGS, so add to an existing one.
+    option = "-DCMAKE_CXX_FLAGS="
+    if option not in cmake_extra_args:
+        cmake_extra_args = f"{cmake_extra_args} {option}".lstrip()
+    cmake_extra_args = cmake_extra_args.replace(
+        option, f'{option}"--gcc-install-dir=$gcc_install_dir "', 1
+    )
+    return setup, cmake_extra_args
+
+
 def build_docker_script(
     resolved: ResolvedConfig, jobs: int, cmake_extra_args: str = ""
 ) -> str:
@@ -124,14 +154,21 @@ def build_docker_script(
     - Install (line 150)
     - Test (line 154)
     """
+    setup = ""
+    resolved_args = resolved.cmake_extra_args
+    if resolved.libstdcxx_version is not None:
+        setup, resolved_args = _select_libstdcxx(
+            resolved.libstdcxx_version, resolved_args
+        )
+
     # Format extra args - add space prefix if not empty
     extra_args = f" {cmake_extra_args}" if cmake_extra_args else ""
-    if resolved.cmake_extra_args:
-        extra_args += f" {resolved.cmake_extra_args}"
+    if resolved_args:
+        extra_args += f" {resolved_args}"
 
     script = f"""set -e
 echo "::step::configure"
-cmake -B /build -S /src \\
+{setup}cmake -B /build -S /src \\
   -DCMAKE_CXX_STANDARD={resolved.cpp_version} \\
   -DCMAKE_TOOLCHAIN_FILE="/src/{resolved.toolchain_file}" \\
   -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="/src/infra/cmake/use-fetch-content.cmake"{extra_args}

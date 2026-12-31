@@ -28,7 +28,8 @@ Filter syntax (all dimensions are independent — omitted ones match all):
   --compiler C1,C2          Filter by compiler (gcc, clang). Starts a new filter group.
   --versions V1,V2          Filter by compiler versions
   --cxxversions V1,V2       Filter by C++ standard versions
-  --stdlibs S1,S2           Filter by standard libraries
+  --stdlibs S1,S2           Filter by standard libraries. "libstdc++" also matches
+                            versioned ones such as "libstdc++-13".
   --tests T1,T2             Filter by test types
 
   Multiple --compiler flags create OR groups. Within a group, dimensions are ANDed.
