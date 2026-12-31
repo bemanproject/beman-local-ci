@@ -28,6 +28,7 @@ def check_docker() -> None:
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
         if result.returncode != 0:
             raise RuntimeError(
@@ -51,6 +52,7 @@ def get_docker_memory_bytes() -> int | None:
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
         if result.returncode == 0:
             return int(result.stdout.strip())
@@ -89,6 +91,7 @@ def _image_has_arm64(image: str) -> bool:
             capture_output=True,
             text=True,
             timeout=30,
+            check=False,
         )
         if result.returncode != 0:
             return True  # Can't determine; don't force emulation

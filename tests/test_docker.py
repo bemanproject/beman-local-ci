@@ -121,7 +121,10 @@ def _configure_args(tmp_path: Path, test: str, stdlib: str):
     script = script.partition('echo "::step::build"')[0]
     fake_cmake = "cmake() { printf '%s\\n' \"$@\"; }\n"
     return subprocess.run(
-        ["bash", "-c", fake_cmake + script], capture_output=True, text=True
+        ["bash", "-c", fake_cmake + script],
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
 

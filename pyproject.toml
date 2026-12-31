@@ -37,3 +37,11 @@ beman-local-ci = "beman_local_ci.cli:main"
 [project.urls]
 Homepage = "https://github.com/bemanproject/beman-local-ci"
 Repository = "https://github.com/bemanproject/beman-local-ci"
+
+[tool.ruff.lint]
+ignore = [
+    # Broad "except" blocks are deliberate here: a failed Docker or system query
+    # must not stop a run, and an error in one job must not stop the others.
+    "BLE001", # blind-except
+    "S110",   # try-except-pass
+]

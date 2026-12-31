@@ -36,9 +36,7 @@ class FilterGroup:
             return False
         if self.stdlibs is not None and not _matches_stdlib(job.stdlib, self.stdlibs):
             return False
-        if self.tests is not None and job.test not in self.tests:
-            return False
-        return True
+        return self.tests is None or job.test in self.tests
 
 
 def _parse_comma_values(raw: str, flag: str) -> list[str]:

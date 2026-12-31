@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Tests for configuration resolution."""
 
+from dataclasses import FrozenInstanceError
+
 import pytest
 
 from beman_local_ci.lib.config import (
@@ -235,5 +237,5 @@ def test_resolved_config_frozen():
         cpp_version="26",
     )
 
-    with pytest.raises(Exception):  # FrozenInstanceError
+    with pytest.raises(FrozenInstanceError):
         config.build_config = "Release"

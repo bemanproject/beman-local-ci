@@ -2,6 +2,7 @@
 """Tests for matrix expansion."""
 
 import json
+from dataclasses import FrozenInstanceError
 from pathlib import Path
 
 import pytest
@@ -31,7 +32,7 @@ def test_cijob_creation():
 def test_cijob_frozen():
     """Test that CIJob is immutable."""
     job = CIJob("gcc", "15", "c++26", "libstdc++", "Debug.Default")
-    with pytest.raises(Exception):  # FrozenInstanceError
+    with pytest.raises(FrozenInstanceError):
         job.compiler = "clang"
 
 

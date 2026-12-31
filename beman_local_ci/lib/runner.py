@@ -43,6 +43,7 @@ def _kill_all_containers() -> None:
                     ["docker", "kill", "--signal", "KILL", cid],
                     capture_output=True,
                     timeout=5,
+                    check=False,
                 )
         except Exception:
             pass
@@ -87,6 +88,7 @@ class _StatsCollector:
                     text=True,
                     timeout=5,
                     start_new_session=True,
+                    check=False,
                 )
                 if result.returncode == 0:
                     self._parse(result.stdout.strip())
@@ -184,9 +186,8 @@ def run_job(
     # Create the cidfile path without actually creating the file; Docker writes
     # the container ID to it once the container starts, and refuses to run if
     # the file already exists.
-    tmp = tempfile.NamedTemporaryFile(suffix=".cid", delete=False)
-    cidfile = Path(tmp.name)
-    tmp.close()
+    with tempfile.NamedTemporaryFile(suffix=".cid", delete=False) as tmp:
+        cidfile = Path(tmp.name)
     cidfile.unlink()
 
     # Inject --cidfile right after --rm so we can identify the container later.
@@ -194,7 +195,7 @@ def run_job(
     cmd = cmd[: rm_idx + 1] + ["--cidfile", str(cidfile)] + cmd[rm_idx + 1 :]
 
     start_time = time.time()
-    proc: "subprocess.Popen[str] | None" = None
+    proc: subprocess.Popen[str] | None = None
     collector: _StatsCollector | None = None
 
     try:
