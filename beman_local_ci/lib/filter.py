@@ -3,7 +3,14 @@
 
 from dataclasses import dataclass
 
-from beman_local_ci.lib.matrix import CIJob
+from beman_local_ci.lib.matrix import LIBSTDCXX_VERSION_PREFIX, CIJob
+
+
+def _matches_stdlib(stdlib: str, values: list[str]) -> bool:
+    """Check a job's stdlib. "libstdc++" also matches "libstdc++-<version>"."""
+    if stdlib in values:
+        return True
+    return stdlib.startswith(LIBSTDCXX_VERSION_PREFIX) and "libstdc++" in values
 
 
 @dataclass
@@ -27,7 +34,7 @@ class FilterGroup:
             return False
         if self.cxxversions is not None and job.cxxversion not in self.cxxversions:
             return False
-        if self.stdlibs is not None and job.stdlib not in self.stdlibs:
+        if self.stdlibs is not None and not _matches_stdlib(job.stdlib, self.stdlibs):
             return False
         if self.tests is not None and job.test not in self.tests:
             return False

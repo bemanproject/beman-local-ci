@@ -8,6 +8,7 @@ from beman_local_ci.lib.config import (
     resolve_cmake_extra_args,
     resolve_config,
     resolve_cpp_version,
+    resolve_libstdcxx_version,
     resolve_test_string,
     resolve_toolchain_file,
 )
@@ -106,6 +107,35 @@ def test_resolve_toolchain_file_clang_libcpp():
     )
 
 
+def test_resolve_toolchain_file_clang_libstdcpp_version():
+    """Test toolchain selection for clang with a libstdc++ version."""
+    assert (
+        resolve_toolchain_file("clang", "libstdc++-13")
+        == "infra/cmake/llvm-toolchain.cmake"
+    )
+
+
+@pytest.mark.parametrize("stdlib", ["libstdc++13", "libc++-13", "libstdc"])
+def test_resolve_toolchain_file_malformed_stdlib(stdlib):
+    """Test error on values that only resemble a libstdc++ version."""
+    with pytest.raises(ValueError, match="Unknown stdlib"):
+        resolve_toolchain_file("clang", stdlib)
+
+
+def test_resolve_libstdcxx_version():
+    """Test extracting the libstdc++ version."""
+    assert resolve_libstdcxx_version("clang", "libstdc++-13") == "13"
+    assert resolve_libstdcxx_version("clang", "libstdc++") is None
+    assert resolve_libstdcxx_version("clang", "libc++") is None
+    assert resolve_libstdcxx_version("gcc", "libstdc++") is None
+
+
+def test_resolve_libstdcxx_version_not_clang():
+    """Test error when a compiler other than Clang selects a version."""
+    with pytest.raises(ValueError, match="Only Clang jobs can select a version"):
+        resolve_libstdcxx_version("gcc", "libstdc++-13")
+
+
 def test_resolve_toolchain_file_unsupported_compiler():
     """Test error on unsupported compiler."""
     with pytest.raises(ValueError, match="Unsupported compiler"):
@@ -183,6 +213,17 @@ def test_resolve_config_custom_test():
     assert config.cmake_extra_args == "-DBEMAN_UTF_VIEW_BUILD_PAPER=ON"
     assert config.toolchain_file == "infra/cmake/gnu-toolchain.cmake"
     assert config.cpp_version == "26"
+
+
+def test_resolve_config_libstdcxx_version():
+    """Test full config resolution with a libstdc++ version."""
+    config = resolve_config(
+        CIJob("clang", "18", "c++26", "libstdc++-14", "Release.Default")
+    )
+
+    assert config.toolchain_file == "infra/cmake/llvm-toolchain.cmake"
+    assert config.cmake_extra_args == ""
+    assert config.libstdcxx_version == "14"
 
 
 def test_resolved_config_frozen():

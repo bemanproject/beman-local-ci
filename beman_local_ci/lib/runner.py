@@ -155,7 +155,17 @@ def run_job(
     Returns:
         JobResult with execution details
     """
-    resolved = resolve_config(job)
+    try:
+        resolved = resolve_config(job)
+    except ValueError as e:
+        # Invalid matrix entry: fail this job, but let the others run.
+        return JobResult(
+            job=job,
+            success=False,
+            duration_secs=0.0,
+            output=f"Error: {e}",
+            return_code=-1,
+        )
     build_dir = create_build_dir(job, repo_name=repo_path.name)
 
     cmd = build_docker_command(job, resolved, repo_path, build_jobs, build_dir)

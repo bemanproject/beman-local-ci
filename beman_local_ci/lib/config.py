@@ -3,7 +3,7 @@
 
 from dataclasses import dataclass
 
-from beman_local_ci.lib.matrix import CIJob
+from beman_local_ci.lib.matrix import LIBSTDCXX_VERSION_PREFIX, CIJob
 
 
 @dataclass(frozen=True)
@@ -14,6 +14,7 @@ class ResolvedConfig:
     cmake_extra_args: str  # Additional CMake arguments
     toolchain_file: str  # Path to toolchain file
     cpp_version: str  # C++ version without "c++" prefix
+    libstdcxx_version: str | None = None  # Selected with "libstdc++-<version>"
 
 
 def resolve_test_string(test: str) -> tuple[str, str]:
@@ -71,7 +72,7 @@ def resolve_toolchain_file(compiler: str, stdlib: str) -> str:
     if compiler == "gcc":
         return "infra/cmake/gnu-toolchain.cmake"
     elif compiler.startswith("clang"):
-        if stdlib == "libstdc++":
+        if stdlib == "libstdc++" or stdlib.startswith(LIBSTDCXX_VERSION_PREFIX):
             return "infra/cmake/llvm-toolchain.cmake"
         elif stdlib == "libc++":
             return "infra/cmake/llvm-libc++-toolchain.cmake"
@@ -95,16 +96,35 @@ def resolve_cpp_version(cxxversion: str) -> str:
     return cxxversion
 
 
+def resolve_libstdcxx_version(compiler: str, stdlib: str) -> str | None:
+    """
+    Return the version from "libstdc++-<version>", or None for other stdlibs.
+
+    Like the reusable workflow, only allows Clang jobs to select a version.
+    Whether the image has that version is checked inside the container.
+    """
+    if not stdlib.startswith(LIBSTDCXX_VERSION_PREFIX):
+        return None
+    if not compiler.startswith("clang"):
+        raise ValueError(
+            f"{stdlib} is not available for {compiler}. "
+            "Only Clang jobs can select a version."
+        )
+    return stdlib.removeprefix(LIBSTDCXX_VERSION_PREFIX)
+
+
 def resolve_config(job: CIJob) -> ResolvedConfig:
     """Resolve full configuration for a CI job."""
     build_config, test_type = resolve_test_string(job.test)
     cmake_extra_args = resolve_cmake_extra_args(test_type)
     toolchain_file = resolve_toolchain_file(job.compiler, job.stdlib)
     cpp_version = resolve_cpp_version(job.cxxversion)
+    libstdcxx_version = resolve_libstdcxx_version(job.compiler, job.stdlib)
 
     return ResolvedConfig(
         build_config=build_config,
         cmake_extra_args=cmake_extra_args,
         toolchain_file=toolchain_file,
         cpp_version=cpp_version,
+        libstdcxx_version=libstdcxx_version,
     )
