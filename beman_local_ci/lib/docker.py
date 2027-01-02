@@ -172,17 +172,18 @@ def build_docker_script(
     script = f"""set -e
 echo "::step::configure"
 {setup}cmake -B /build -S /src \\
+  -DCMAKE_BUILD_TYPE={resolved.build_config} \\
   -DCMAKE_CXX_STANDARD={resolved.cpp_version} \\
   -DCMAKE_TOOLCHAIN_FILE="/src/{resolved.toolchain_file}" \\
   -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="/src/infra/cmake/use-fetch-content.cmake"{extra_args}
 echo "::step::build"
-cmake --build /build --config {resolved.build_config} --parallel {jobs} --verbose
+cmake --build /build --parallel {jobs} --verbose
 echo "::step::header_sets"
 # all_verify_interface_header_sets only exists when at least one target sets
 # VERIFY_INTERFACE_HEADER_SETS; modules-only configurations legitimately have
 # nothing to verify. Treat ninja's "unknown target" as a skip, not a failure.
 verify_log=$(mktemp)
-if cmake --build /build --config {resolved.build_config} --target all_verify_interface_header_sets 2>&1 | tee "$verify_log"; then
+if cmake --build /build --target all_verify_interface_header_sets 2>&1 | tee "$verify_log"; then
   :
 elif grep -q "unknown target.*all_verify_interface_header_sets" "$verify_log"; then
   echo "No interface header sets to verify in this configuration; skipping."
@@ -190,9 +191,9 @@ else
   exit 1
 fi
 echo "::step::install"
-cmake --install /build --config {resolved.build_config} --prefix /build/stagedir
+cmake --install /build --prefix /build/stagedir
 echo "::step::test"
-ctest --test-dir /build --build-config {resolved.build_config} --output-on-failure
+ctest --test-dir /build --output-on-failure
 echo "::step::done"
 """
     return script
@@ -262,7 +263,7 @@ def build_docker_command(
         "-v",
         f"{build_dir}:/build",
         "-e",
-        "CMAKE_GENERATOR=Ninja Multi-Config",
+        "CMAKE_GENERATOR=Ninja",
         image,
         "bash",
         "-c",
