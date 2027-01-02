@@ -47,19 +47,20 @@ The generated Docker commands correctly replicate the CI workflow:
 docker run --rm \
   -v /workspace/beman-submodules/exemplar:/src:ro \
   -v /tmp/beman-local-ci/gcc-15-c++26-libstdc++-Debug.Default:/build \
-  -e CMAKE_GENERATOR=Ninja Multi-Config \
+  -e CMAKE_GENERATOR=Ninja \
   ghcr.io/bemanproject/infra-containers-gcc:15 \
   bash -c 'set -e
 echo "::step::configure"
 cmake -B /build -S /src \
+  -DCMAKE_BUILD_TYPE=Debug \
   -DCMAKE_CXX_STANDARD=26 \
   -DCMAKE_TOOLCHAIN_FILE="/src/infra/cmake/gnu-toolchain.cmake" \
   -DCMAKE_PROJECT_TOP_LEVEL_INCLUDES="/src/infra/cmake/use-fetch-content.cmake"
 echo "::step::build"
-cmake --build /build --config Debug --parallel 32 --verbose
+cmake --build /build --parallel 32 --verbose
 echo "::step::header_sets"
 verify_log=$(mktemp)
-if cmake --build /build --config Debug --target all_verify_interface_header_sets 2>&1 | tee "$verify_log"; then
+if cmake --build /build --target all_verify_interface_header_sets 2>&1 | tee "$verify_log"; then
   :
 elif grep -q "unknown target.*all_verify_interface_header_sets" "$verify_log"; then
   echo "No interface header sets to verify in this configuration; skipping."
@@ -67,9 +68,9 @@ else
   exit 1
 fi
 echo "::step::install"
-cmake --install /build --config Debug --prefix /build/stagedir
+cmake --install /build --prefix /build/stagedir
 echo "::step::test"
-ctest --test-dir /build --build-config Debug --output-on-failure
+ctest --test-dir /build --output-on-failure
 echo "::step::done"'
 ```
 

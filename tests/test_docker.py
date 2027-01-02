@@ -65,6 +65,7 @@ def test_build_docker_script_basic():
 
     # Check CMake configuration
     assert "cmake -B /build -S /src" in script
+    assert "-DCMAKE_BUILD_TYPE=Debug" in script
     assert "-DCMAKE_CXX_STANDARD=26" in script
     assert 'DCMAKE_TOOLCHAIN_FILE="/src/infra/cmake/gnu-toolchain.cmake"' in script
     assert (
@@ -73,10 +74,10 @@ def test_build_docker_script_basic():
     )
 
     # Check build command
-    assert "cmake --build /build --config Debug --parallel 8 --verbose" in script
+    assert "cmake --build /build --parallel 8 --verbose" in script
 
     # Check test command
-    assert "ctest --test-dir /build --build-config Debug --output-on-failure" in script
+    assert "ctest --test-dir /build --output-on-failure" in script
 
 
 def test_build_docker_script_with_extra_args():
@@ -91,7 +92,7 @@ def test_build_docker_script_with_extra_args():
     script = build_docker_script(config, jobs=4)
 
     assert "-DBEMAN_BUILDSYS_SANITIZER=TSan" in script
-    assert "--config Release" in script
+    assert "-DCMAKE_BUILD_TYPE=Release" in script
     assert "--parallel 4" in script
 
 
@@ -212,7 +213,7 @@ def test_build_docker_command():
     # Check environment variable
     assert "-e" in cmd
     env_index = cmd.index("-e")
-    assert cmd[env_index + 1] == "CMAKE_GENERATOR=Ninja Multi-Config"
+    assert cmd[env_index + 1] == "CMAKE_GENERATOR=Ninja"
 
     # Check image
     assert "ghcr.io/bemanproject/infra-containers-gcc:15" in cmd
